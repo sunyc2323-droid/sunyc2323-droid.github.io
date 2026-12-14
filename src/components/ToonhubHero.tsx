@@ -4,22 +4,22 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 
 const IMAGES = [
   {
-    src: '/assets/toonhub-hero-cutout.png',
+    src: '/assets/toonhub-hero-cutout.webp',
     bg: '#F4845F',
     panel: '#F79B7F',
   },
   {
-    src: '/assets/toonhub-hero-cutout.png',
+    src: '/assets/toonhub-hero-cutout.webp',
     bg: '#6BBF7A',
     panel: '#85CC92',
   },
   {
-    src: '/assets/toonhub-hero-cutout.png',
+    src: '/assets/toonhub-hero-cutout.webp',
     bg: '#E882B4',
     panel: '#ED9DC4',
   },
   {
-    src: '/assets/toonhub-hero-cutout.png',
+    src: '/assets/toonhub-hero-cutout.webp',
     bg: '#6EB5FF',
     panel: '#8DC4FF',
   },
@@ -239,6 +239,8 @@ export default function ToonhubHero() {
                   src={image.src}
                   alt={`Toonhub character figurine ${index + 1}`}
                   draggable={false}
+                  decoding="async"
+                  fetchPriority={role === 'center' ? 'high' : 'auto'}
                   style={{
                     display: 'block',
                     width: '100%',

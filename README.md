@@ -48,3 +48,10 @@ The `.github/workflows/deploy.yml` workflow builds the site and publishes `dist/
 - Deployment workflow: `.github/workflows/deploy.yml`
 
 The hero preloads the cutout, crossfades the background color, and rotates the image roles (center, left, right, back) on the previous/next controls. A 650 ms animation lock prevents overlapping transitions. Layout and role sizing adapt below the 640 px breakpoint.
+
+## Performance
+
+- Hero cutout: optimized WebP (~74 KB instead of the original ~900 KB PNG).
+- Fonts: Inter and Anton self-hosted as Latin-subset WOFF2 and preloaded — no third-party Google Fonts request.
+- Hero image preloaded with high fetch priority, and preloaded fonts avoid layout/typography reflow.
+- Total first-load transfer is roughly 218 KB (including the JS bundle and CSS).
