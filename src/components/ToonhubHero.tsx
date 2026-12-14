@@ -197,7 +197,7 @@ export default function ToonhubHero() {
           style={{ top: '18%', zIndex: 2 }}
         >
           <span
-            className="block uppercase"
+            className="block"
             style={{
               fontFamily: "'Anton', sans-serif",
               fontSize: 'clamp(90px, 28vw, 380px)',
@@ -209,7 +209,7 @@ export default function ToonhubHero() {
               whiteSpace: 'nowrap',
             }}
           >
-            3D Shape
+            Hear me ROAR!
           </span>
         </div>
 
