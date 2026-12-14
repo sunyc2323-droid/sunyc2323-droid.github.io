@@ -200,7 +200,7 @@ export default function ToonhubHero() {
             className="block"
             style={{
               fontFamily: "'Anton', sans-serif",
-              fontSize: 'clamp(90px, 28vw, 380px)',
+              fontSize: 'clamp(44px, 12vw, 170px)',
               fontWeight: 900,
               color: '#FFFFFF',
               opacity: 1,
