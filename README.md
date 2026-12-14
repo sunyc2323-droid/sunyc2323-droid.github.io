@@ -1,4 +1,4 @@
-# TOONHUB — Personal Website
+# Harold Roars! — Personal Website
 
 A full-viewport hero landing page built with React, TypeScript, Vite, Tailwind CSS, and `lucide-react`. The centerpiece is an animated character-figurine carousel featuring a transparent cutout of the site owner's photo.
 
@@ -28,7 +28,7 @@ The site is configured to deploy to a **user site** at `https://sunyc2323-droid.
 ```bash
 git init
 git add .
-git commit -m "Initial commit: TOONHUB personal website"
+git commit -m "Initial commit: Harold Roars! personal website"
 git branch -M main
 git remote add origin https://github.com/sunyc2323-droid/sunyc2323-droid.github.io.git
 git push -u origin main
@@ -41,7 +41,7 @@ The `.github/workflows/deploy.yml` workflow builds the site and publishes `dist/
 ## Implementation
 
 - Animated hero: `src/components/ToonhubHero.tsx`
-- Hero cutout asset: `public/assets/toonhub-hero-cutout.png`
+- Hero cutout asset: `public/assets/toonhub-hero-cutout.webp`
 - App entry: `src/App.tsx`
 - Fonts and document head: `index.html`
 - Tailwind and global styles: `tailwind.config.js`, `src/index.css`

@@ -222,7 +222,7 @@ export default function ToonhubHero() {
             className="text-xs font-semibold uppercase text-white"
             style={{ opacity: 0.9, letterSpacing: '0.18em' }}
           >
-            Toonhub
+            Harold roars!
           </span>
         </div>
 
@@ -230,7 +230,7 @@ export default function ToonhubHero() {
         <div
           className="absolute inset-0"
           role="group"
-          aria-label="Toonhub character figurine carousel"
+          aria-label="Harold roars! character figurine carousel"
           style={{ zIndex: 3 }}
         >
           {IMAGES.map((image, index) => {
@@ -240,7 +240,7 @@ export default function ToonhubHero() {
               <div key={index} style={getItemStyle(role, isMobile)}>
                 <img
                   src={image.src}
-                  alt={`Toonhub character figurine ${index + 1}`}
+                  alt={`Harold roars! character figurine ${index + 1}`}
                   draggable={false}
                   decoding="async"
                   fetchPriority={role === 'center' ? 'high' : 'auto'}
@@ -262,13 +262,6 @@ export default function ToonhubHero() {
           className="absolute bottom-6 left-4 sm:bottom-20 sm:left-24"
           style={{ zIndex: 60, maxWidth: 320 }}
         >
-          <p
-            className="mb-2 text-base font-bold uppercase tracking-widest text-white sm:mb-3 sm:text-[22px]"
-            style={{ opacity: 0.95, letterSpacing: '0.02em', lineHeight: 1.2 }}
-          >
-            Toonhub Figurines
-          </p>
-
           <p
             className="mb-4 hidden text-xs text-white sm:mb-5 sm:block sm:text-sm"
             style={{ opacity: 0.85, lineHeight: 1.6 }}
