@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import GameModal from './GameModal';
 
 const IMAGES = [
   {
@@ -102,6 +103,7 @@ export default function ToonhubHero() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < MOBILE_BREAKPOINT);
+  const [isGameOpen, setIsGameOpen] = useState(false);
   const animationTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -165,14 +167,15 @@ export default function ToonhubHero() {
   };
 
   return (
-    <div
-      className="relative w-full overflow-hidden font-sans"
-      style={{
-        backgroundColor: IMAGES[activeIndex].bg,
-        transition: `background-color ${TRANSITION_DURATION}ms ${EASE}`,
-        fontFamily: "'Inter', sans-serif",
-      }}
-    >
+    <>
+      <div
+        className="relative w-full overflow-hidden font-sans"
+        style={{
+          backgroundColor: IMAGES[activeIndex].bg,
+          transition: `background-color ${TRANSITION_DURATION}ms ${EASE}`,
+          fontFamily: "'Inter', sans-serif",
+        }}
+      >
       <div className="relative w-full" style={{ height: '100vh', overflow: 'hidden' }}>
         {/* Film-grain texture */}
         <div
@@ -234,7 +237,7 @@ export default function ToonhubHero() {
             const role = getRole(index);
 
             return (
-              <div key={image.src} style={getItemStyle(role, isMobile)}>
+              <div key={index} style={getItemStyle(role, isMobile)}>
                 <img
                   src={image.src}
                   alt={`Toonhub character figurine ${index + 1}`}
@@ -301,7 +304,12 @@ export default function ToonhubHero() {
         <div className="absolute bottom-6 right-4 sm:bottom-20 sm:right-10" style={{ zIndex: 60 }}>
           <a
             href="#discover"
-            className="flex items-center whitespace-nowrap uppercase text-white no-underline opacity-95 transition-opacity duration-200 hover:opacity-100"
+            onClick={(event) => {
+              event.preventDefault();
+              setIsGameOpen(true);
+            }}
+            aria-haspopup="dialog"
+            className="flex cursor-pointer items-center whitespace-nowrap uppercase text-white no-underline opacity-95 transition-opacity duration-200 hover:opacity-100"
             style={{
               fontFamily: "'Anton', sans-serif",
               fontSize: 'clamp(20px, 4vw, 56px)',
@@ -320,6 +328,8 @@ export default function ToonhubHero() {
           </a>
         </div>
       </div>
-    </div>
+      </div>
+      <GameModal open={isGameOpen} onClose={() => setIsGameOpen(false)} />
+    </>
   );
 }
