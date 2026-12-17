@@ -91,6 +91,12 @@
   .heat-wrap { width: 100%; height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 7px; overflow: hidden; }
   .heat-fill { height: 100%; width: 0%; background: #2fd08a; border-radius: 3px; }
   .ldb-kills { font-size: 11px; color: var(--muted); min-width: 54px; text-align: right; }
+  .map-head { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; text-align: center; }
+  .map-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .map-btn { padding: 7px 10px; font-size: 12px; font-weight: 600; color: #cbd6e2; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; cursor: pointer; }
+  .map-btn:hover { background: rgba(255,255,255,0.14); color: #fff; }
+  .map-btn.active { background: rgba(47,208,138,0.18); border-color: #2fd08a; color: #bff5dd; }
+  #map-label { font-size: 10px; letter-spacing: 1px; opacity: 0.8; text-align: center; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -123,6 +129,7 @@
     <div id="dest">
       <div id="dest-label">Destination</div>
       <div id="dest-bar"><div id="dest-fill"></div></div>
+      <div id="map-label">🌾 Green Meadow</div>
     </div>
   </div>
 
@@ -137,6 +144,8 @@
         <div><b>🔫</b> <span class="key">Click</span> / <span class="key">F</span> to fire at the red rocks</div>
         <div><b>💥</b> Avoid red <b style="color:var(--danger)">hazards</b> and the ground</div>
       </div>
+      <div class="map-head">Choose a map</div>
+      <div class="map-pick" id="map-pick"></div>
       <div class="row-btns">
         <button class="btn" id="start-btn">Take Off</button>
         <button class="btn btn-ghost" id="menu-ldb-btn">🏆 Leaderboard</button>
@@ -207,6 +216,7 @@
   <div class="hint" id="hint">Click / F — fire · P — pause</div>
 
 <script src="three.min.js"></script>
+<script src="supabase-config.js"></script>
 <script>
 (function () {
   "use strict";
@@ -266,7 +276,8 @@
     sky.renderOrder = -1;
     return sky;
   }
-  camera.add(makeSky());
+  const skyDome = makeSky();
+  camera.add(skyDome);
   scene.add(camera);
 
   // sun disc (cosmetic, fixed in the sky)
@@ -278,7 +289,8 @@
   camera.add(sunDisc);
 
   // ---- lights ----
-  scene.add(new THREE.HemisphereLight(0xd8e9f7, 0x9aab82, 0.9));
+  const hemi = new THREE.HemisphereLight(0xd8e9f7, 0x9aab82, 0.9);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff2dc, 1.35);
   sun.position.set(150, 280, -160);
   sun.castShadow = true;
@@ -292,13 +304,13 @@
   scene.add(fill);
 
   // ---- ground ----
-  function makeGroundTexture() {
+  function makeGroundTexture(a, b) {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#6fae4a";
+    ctx.fillStyle = a || "#6fae4a";
     ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = "#5c9a3b";
+    ctx.strokeStyle = b || "#5c9a3b";
     ctx.lineWidth = 2;
     for (let i = 32; i < 256; i += 32) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
@@ -315,7 +327,7 @@
     tex.repeat.set(90, 90);
     return tex;
   }
-  const groundTex = makeGroundTexture();
+  let groundTex = makeGroundTexture("#6fae4a", "#5c9a3b");
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshLambertMaterial({ map: groundTex }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = 0;
@@ -628,10 +640,220 @@
     clouds.push({ mesh: g, speed: 2 + Math.random() * 4 });
   }
 
+  // ------------------------------------------------------------------
+  // Maps — 6 themes, each with its own look and flight features
+  // ------------------------------------------------------------------
+  const MAPS = [
+    {
+      id: "meadow", name: "🌾 Green Meadow", tag: "Classic daytime cruise — balanced handling",
+      sky: [[0, "#2e5d95"], [0.4, "#639cd0"], [0.66, "#a3d2ec"], [0.86, "#d6ecf8"], [1, "#eaf6fc"]],
+      stars: false, bg: 0xd6ecf8, fogColor: 0xd6ecf8, fogNear: 180, fogFar: 720,
+      groundA: "#6fae4a", groundB: "#5c9a3b",
+      hillColor: 0x4f8f46, hillType: "cone", cloudColor: 0xffffff,
+      ringColor: 0xffc107, ringEmissive: 0x3a2a00, ringGlow: 0xffe066,
+      obstacleColor: 0xef4444, obstacleEmissive: 0x330000,
+      hemiSky: 0xd8e9f7, hemiGround: 0x9aab82, hemiIntensity: 0.9,
+      sunColor: 0xfff2dc, sunIntensity: 1.35,
+      fillColor: 0xbfd8ff, fillIntensity: 0.5,
+      sunDiscColor: 0xfff6d8, sunDiscVisible: true,
+      bounds: 58, speedMul: 1, wind: 0, turbulence: 0, floaty: 0,
+      hillChance: 0.85, cloudChance: 0.7
+    },
+    {
+      id: "desert", name: "🏜️ Desert Canyon", tag: "Crosswind gusts + rock spires + a narrow canyon",
+      sky: [[0, "#23406b"], [0.4, "#5d6e94"], [0.66, "#c88f52"], [0.86, "#f0c98b"], [1, "#f8e2b4"]],
+      stars: false, bg: 0xe8c48a, fogColor: 0xe8c48a, fogNear: 130, fogFar: 560,
+      groundA: "#c9a25e", groundB: "#ab8246",
+      hillColor: 0xb0733f, hillType: "spire", cloudColor: 0xf7ead2,
+      ringColor: 0xffd54a, ringEmissive: 0x3a2a00, ringGlow: 0xffe9a0,
+      obstacleColor: 0xd9482f, obstacleEmissive: 0x330000,
+      hemiSky: 0xf2dcb8, hemiGround: 0xb08850, hemiIntensity: 0.85,
+      sunColor: 0xffe6c0, sunIntensity: 1.35,
+      fillColor: 0xffd8a8, fillIntensity: 0.45,
+      sunDiscColor: 0xfff0c8, sunDiscVisible: true,
+      bounds: 38, speedMul: 1, wind: 16, turbulence: 0, floaty: 0,
+      hillChance: 0.9, cloudChance: 0.3
+    },
+    {
+      id: "arctic", name: "❄️ Arctic Blizzard", tag: "Low visibility + turbulence — brace for gusts",
+      sky: [[0, "#5b6f86"], [0.4, "#8fa3b5"], [0.66, "#c3d2dd"], [0.86, "#e6eef3"], [1, "#f4f9fc"]],
+      stars: false, bg: 0xe1ebf0, fogColor: 0xe1ebf0, fogNear: 80, fogFar: 320,
+      groundA: "#e9f0f4", groundB: "#c3d2dc",
+      hillColor: 0xdbe6ee, hillType: "cone", cloudColor: 0xf4f8fb,
+      ringColor: 0x7fd0ff, ringEmissive: 0x06202e, ringGlow: 0xbfe8ff,
+      obstacleColor: 0xd9482f, obstacleEmissive: 0x330000,
+      hemiSky: 0xe8f2f8, hemiGround: 0xb9c7d2, hemiIntensity: 0.95,
+      sunColor: 0xe6f1ff, sunIntensity: 1.05,
+      fillColor: 0xa9c8e6, fillIntensity: 0.5,
+      sunDiscColor: 0xf2f8ff, sunDiscVisible: false,
+      bounds: 58, speedMul: 0.95, wind: 0, turbulence: 24, floaty: 0,
+      hillChance: 0.8, cloudChance: 0.85
+    },
+    {
+      id: "ocean", name: "🌊 Ocean Passage", tag: "Faster cruise over open water and islands",
+      sky: [[0, "#1f4f86"], [0.4, "#4d8ec6"], [0.66, "#8fc6e8"], [0.86, "#cdeaf8"], [1, "#e8f6fc"]],
+      stars: false, bg: 0xcfe9f6, fogColor: 0xcfe9f6, fogNear: 200, fogFar: 760,
+      groundA: "#1f6fa6", groundB: "#15547f",
+      hillColor: 0x4c9a55, hillType: "island", cloudColor: 0xffffff,
+      ringColor: 0xffd54a, ringEmissive: 0x3a2a00, ringGlow: 0xfff0a8,
+      obstacleColor: 0xef4444, obstacleEmissive: 0x330000,
+      hemiSky: 0xd6eefe, hemiGround: 0x2c7fa8, hemiIntensity: 0.95,
+      sunColor: 0xfff4e6, sunIntensity: 1.35,
+      fillColor: 0xbfe0ff, fillIntensity: 0.55,
+      sunDiscColor: 0xfff6d8, sunDiscVisible: true,
+      bounds: 58, speedMul: 1.25, wind: 0, turbulence: 0, floaty: 0,
+      hillChance: 0.75, cloudChance: 0.55
+    },
+    {
+      id: "night", name: "🌃 Midnight City", tag: "Night flight with glowing skyline + neon gates",
+      sky: [[0, "#050b1c"], [0.4, "#0a1730"], [0.66, "#132647"], [0.86, "#1c3357"], [1, "#263c63"]],
+      stars: true, bg: 0x0f1d33, fogColor: 0x0f1d33, fogNear: 120, fogFar: 520,
+      groundA: "#10161f", groundB: "#1d2633",
+      hillColor: 0x0b1220, hillType: "building", cloudColor: 0x22304a,
+      ringColor: 0x4be3ff, ringEmissive: 0x0a2a33, ringGlow: 0xa8f4ff,
+      obstacleColor: 0xff5a7a, obstacleEmissive: 0x330011,
+      hemiSky: 0x40516e, hemiGround: 0x0a0f18, hemiIntensity: 0.55,
+      sunColor: 0x9fc0ff, sunIntensity: 0.55,
+      fillColor: 0x6f8fd0, fillIntensity: 0.35,
+      sunDiscColor: 0xdfe9ff, sunDiscVisible: false,
+      bounds: 58, speedMul: 1, wind: 0, turbulence: 0, floaty: 0,
+      hillChance: 0.95, cloudChance: 0.35
+    },
+    {
+      id: "space", name: "🚀 Stratosphere", tag: "Low gravity float — sluggish, dreamy controls",
+      sky: [[0, "#01030a"], [0.4, "#050a18"], [0.66, "#0a1226"], [0.86, "#0e1a33"], [1, "#1a2a4a"]],
+      stars: true, bg: 0x0b1426, fogColor: 0x0b1426, fogNear: 200, fogFar: 900,
+      groundA: "#0f2a4a", groundB: "#0a1e36",
+      hillColor: 0x112233, hillType: "none", cloudColor: 0x2a3c5c,
+      ringColor: 0xffc107, ringEmissive: 0x3a2a00, ringGlow: 0xffe066,
+      obstacleColor: 0xef4444, obstacleEmissive: 0x330000,
+      hemiSky: 0x6a7fa8, hemiGround: 0x0a0f1a, hemiIntensity: 0.6,
+      sunColor: 0xffffff, sunIntensity: 1.1,
+      fillColor: 0x8090c0, fillIntensity: 0.3,
+      sunDiscColor: 0xffffff, sunDiscVisible: false,
+      bounds: 58, speedMul: 1.1, wind: 0, turbulence: 0, floaty: 0.5,
+      hillChance: 0, cloudChance: 0.25
+    }
+  ];
+  let selectedMapIndex = (function () { const v = parseInt(store.get("skyPilotMap") || "0", 10); return (v >= 0 && v < MAPS.length) ? v : 0; })();
+  let activeMap = MAPS[selectedMapIndex];
+  const mapButtons = [];
+
+  // window-lit skyscraper material for the night city map
+  const buildingMat = (function () {
+    const c = document.createElement("canvas"); c.width = 64; c.height = 128;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#0a1018"; ctx.fillRect(0, 0, 64, 128);
+    for (let y = 6; y < 128; y += 12) {
+      for (let x = 4; x < 64; x += 10) {
+        ctx.fillStyle = Math.random() < 0.55 ? (Math.random() < 0.7 ? "#ffd875" : "#8fd0ff") : "#141c2a";
+        ctx.fillRect(x, y, 6, 7);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    return new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.9, roughness: 0.85, metalness: 0.05 });
+  })();
+
+  function makeSkyTexture(m) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext("2d");
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    m.sky.forEach((s) => g.addColorStop(s[0], s[1]));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+    if (m.stars) {
+      for (let i = 0; i < 520; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const r = Math.random() * 1.5 + 0.3;
+        ctx.globalAlpha = 0.35 + Math.random() * 0.65;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  function updateMapButtons() {
+    mapButtons.forEach((b, i) => b.classList.toggle("active", i === selectedMapIndex));
+  }
+
+  function applyMap(index) {
+    selectedMapIndex = index;
+    activeMap = MAPS[index];
+    const m = activeMap;
+
+    // sky (with stars for night / space)
+    if (skyDome.material.map) skyDome.material.map.dispose();
+    skyDome.material.map = makeSkyTexture(m);
+    skyDome.material.needsUpdate = true;
+
+    // background + fog
+    scene.background.setHex(m.bg);
+    scene.fog.color.setHex(m.fogColor);
+    scene.fog.near = m.fogNear;
+    scene.fog.far = m.fogFar;
+
+    // ground texture
+    const newTex = makeGroundTexture(m.groundA, m.groundB);
+    if (groundTex) groundTex.dispose();
+    groundTex = newTex;
+    ground.material.map = newTex;
+    ground.material.needsUpdate = true;
+
+    // lights
+    hemi.color.setHex(m.hemiSky);
+    hemi.groundColor.setHex(m.hemiGround);
+    hemi.intensity = m.hemiIntensity;
+    sun.color.setHex(m.sunColor);
+    sun.intensity = m.sunIntensity;
+    fill.color.setHex(m.fillColor);
+    fill.intensity = m.fillIntensity;
+    sunDisc.material.color.setHex(m.sunDiscColor);
+    sunDisc.visible = m.sunDiscVisible;
+
+    // world materials
+    ringMat.color.setHex(m.ringColor);
+    ringMat.emissive.setHex(m.ringEmissive);
+    ringGlowMat.color.setHex(m.ringGlow);
+    obstacleMat.color.setHex(m.obstacleColor);
+    obstacleMat.emissive.setHex(m.obstacleEmissive);
+    cloudMat.color.setHex(m.cloudColor);
+    hillMat.color.setHex(m.hillColor);
+
+    // course width
+    BOUND_X = m.bounds;
+
+    const ml = document.getElementById("map-label");
+    if (ml) ml.textContent = m.name;
+    updateMapButtons();
+  }
+
   const hillMat = new THREE.MeshLambertMaterial({ color: 0x4f8f46 });
   function makeHill(x, z) {
-    const h = new THREE.Mesh(new THREE.ConeGeometry(6 + Math.random() * 10, 8 + Math.random() * 22, 7), hillMat);
-    h.position.set(x, 0, z);
+    const type = activeMap.hillType || "cone";
+    if (type === "none") return;
+    let h;
+    if (type === "spire") {
+      const r = 3 + Math.random() * 5;
+      const ht = 16 + Math.random() * 26;
+      h = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r, ht, 7), hillMat);
+      h.position.set(x, ht / 2, z);
+    } else if (type === "island") {
+      const r = 8 + Math.random() * 16;
+      const ht = 2.5 + Math.random() * 5;
+      h = new THREE.Mesh(new THREE.ConeGeometry(r, ht, 9), hillMat);
+      h.position.set(x, ht / 2 - 0.4, z);
+    } else if (type === "building") {
+      const w = 4 + Math.random() * 8;
+      const d = 4 + Math.random() * 8;
+      const ht = 10 + Math.random() * 42;
+      h = new THREE.Mesh(new THREE.BoxGeometry(w, ht, d), buildingMat);
+      h.position.set(x, ht / 2, z);
+    } else {
+      h = new THREE.Mesh(new THREE.ConeGeometry(6 + Math.random() * 10, 8 + Math.random() * 22, 7), hillMat);
+      h.position.set(x, 0, z);
+    }
     h.castShadow = true;
     scene.add(h);
     hills.push(h);
@@ -661,9 +883,9 @@
       makeObstacle(ox, oy, oz, 1.6 + Math.random() * 1.8);
     }
     for (let i = 0; i < 2; i++) {
-      if (Math.random() < 0.7) makeCloud((Math.random() - 0.5) * 260, 40 + Math.random() * 45, z - Math.random() * 70);
+      if (Math.random() < (activeMap.cloudChance || 0.7)) makeCloud((Math.random() - 0.5) * 260, 40 + Math.random() * 45, z - Math.random() * 70);
     }
-    if (Math.random() < 0.85) makeHill((Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 80), z - Math.random() * 50);
+    if (Math.random() < (activeMap.hillChance || 0.85)) makeHill((Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 80), z - Math.random() * 50);
   }
 
   function recycle() {
@@ -749,7 +971,7 @@
   const DESTINATION_DISTANCE = 4000;
   let boosting = false;
   let score = 0;
-  let best = parseInt(store.get("skyPilotBest") || "0", 10) || 0;
+  let best = 0;
   let distance = 0;
   let scoreSaved = false;
   let gearAnim = 1;
@@ -763,7 +985,7 @@
   let inputX = 0, inputY = 0, velX = 0, velY = 0, groundScroll = 0;
   const keys = {};
   const mouse = { x: 0, y: 0, active: false };
-  const BOUND_X = 58;
+  let BOUND_X = 58;
 
   window.addEventListener("keydown", (e) => {
     if (e.target && e.target.tagName === "INPUT") return;
@@ -809,6 +1031,7 @@
 
   function startGame() {
     initAudio();
+    applyMap(selectedMapIndex);
     resetWorld();
     state = "playing";
     scoreSaved = false;
@@ -822,7 +1045,7 @@
     burst(plane.position, 0xff8844, 50, 16);
     burst(plane.position, 0xffcc00, 24, 12);
     if (score > best) {
-      best = score; store.set("skyPilotBest", String(best));
+      best = score;
       finalBestEl.innerHTML = 'Best: ' + best + ' &nbsp;<span class="new-record">★ NEW RECORD</span>';
     } else {
       finalBestEl.textContent = "Best: " + best;
@@ -851,21 +1074,19 @@
     completeEl.classList.remove("hidden");
   }
 
-  // ---- leaderboard ----
-  let leaderboard = loadLeaderboard();
-  let lastNewEntry = null;
+  // ---- shared leaderboard (Supabase for static hosting, or local server.py API) ----
+  const sbCfg = window.SUPABASE_CONFIG || {};
+  const SB_URL = String(sbCfg.url || "").replace(/\/+$/, "");
+  const SB_KEY = String(sbCfg.anonKey || "");
+  const SB_TABLE = String(sbCfg.table || "leaderboard");
+  const USE_SUPABASE = SB_URL.length > 0 && SB_KEY.length > 0 && SB_URL.indexOf("YOUR-PROJECT") === -1 && SB_KEY.indexOf("YOUR-ANON-KEY") === -1;
+  const SB_HEADERS = { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" };
+  let leaderboard = [];
+  let lastNewId = null;
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-  function loadLeaderboard() {
-    try {
-      const raw = store.get("skyPilotLeaderboard");
-      if (raw) {
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) return arr.filter((e) => e && typeof e.name === "string" && typeof e.score === "number").slice(0, 10);
-      }
-    } catch (e) {}
-    return [];
+  function cleanBoard(data) {
+    return data.filter((e) => e && typeof e.name === "string" && typeof e.score === "number").slice(0, 10);
   }
-  function persistLeaderboard() { store.set("skyPilotLeaderboard", JSON.stringify(leaderboard)); }
   function renderLeaderboard() {
     ldbListEl.innerHTML = "";
     if (!leaderboard.length) {
@@ -874,22 +1095,73 @@
     }
     leaderboard.forEach((entry, i) => {
       const row = document.createElement("div");
-      row.className = "ldb-row" + (entry === lastNewEntry ? " hl" : "");
+      row.className = "ldb-row" + (entry.id && entry.id === lastNewId ? " hl" : "");
       row.innerHTML = '<span class="ldb-rank">' + (i + 1) + '</span><span class="ldb-name">' + esc(entry.name) + '</span><span class="ldb-score">' + entry.score + '</span><span class="ldb-kills">' + (entry.kills || 0) + ' kills</span>';
       ldbListEl.appendChild(row);
     });
   }
-  function addToLeaderboard(name) {
+  async function refreshLeaderboard() {
+    try {
+      let data;
+      if (USE_SUPABASE) {
+        const url = SB_URL + "/rest/v1/" + SB_TABLE + "?select=*&order=score.desc&limit=10";
+        const res = await fetch(url, { headers: SB_HEADERS, cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        data = await res.json();
+      } else {
+        const res = await fetch("api/leaderboard", { cache: "no-store" });
+        if (!res.ok) throw new Error("bad response");
+        data = await res.json();
+      }
+      if (Array.isArray(data)) leaderboard = cleanBoard(data);
+    } catch (e) {}
+    best = leaderboard.length ? leaderboard[0].score : 0;
+    bestEl.textContent = "Best: " + best;
+    renderLeaderboard();
+  }
+  async function saveToLeaderboard(name) {
     const nm = (name || "").trim() || "Captain";
-    const entry = { name: nm.slice(0, 16), score: score, kills: kills, date: new Date().toLocaleDateString() };
-    leaderboard.push(entry);
-    leaderboard.sort((a, b) => b.score - a.score);
-    if (leaderboard.length > 10) leaderboard.length = 10;
-    lastNewEntry = leaderboard.indexOf(entry) >= 0 ? entry : null;
-    persistLeaderboard();
+    const entry = {
+      id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+      name: nm.slice(0, 16), score: score, gates: gates, kills: kills,
+      distance: Math.round(distance), date: new Date().toLocaleDateString()
+    };
+    lastNewId = entry.id;
+    try {
+      if (USE_SUPABASE) {
+        const res = await fetch(SB_URL + "/rest/v1/" + SB_TABLE, {
+          method: "POST",
+          headers: Object.assign({ Prefer: "return=minimal" }, SB_HEADERS),
+          body: JSON.stringify(entry)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const url = SB_URL + "/rest/v1/" + SB_TABLE + "?select=*&order=score.desc&limit=10";
+        const list = await fetch(url, { headers: SB_HEADERS, cache: "no-store" });
+        if (list.ok) {
+          const data = await list.json();
+          if (Array.isArray(data)) leaderboard = cleanBoard(data);
+        }
+      } else {
+        const res = await fetch("api/leaderboard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(entry)
+        });
+        if (!res.ok) throw new Error("bad response");
+        const data = await res.json();
+        if (Array.isArray(data)) leaderboard = cleanBoard(data);
+      }
+    } catch (e) {
+      // server unreachable — do not fake a local leaderboard
+      renderLeaderboard();
+      return entry;
+    }
+    best = leaderboard.length ? leaderboard[0].score : 0;
+    bestEl.textContent = "Best: " + best;
+    renderLeaderboard();
     return entry;
   }
-  function openLeaderboard() { renderLeaderboard(); leaderboardEl.classList.remove("hidden"); }
+  function openLeaderboard() { leaderboardEl.classList.remove("hidden"); renderLeaderboard(); refreshLeaderboard(); }
   function closeLeaderboard() { leaderboardEl.classList.add("hidden"); }
 
   function resetWorld() {
@@ -940,6 +1212,7 @@
   }
 
   function update(dt) {
+    const spdMul = activeMap.speedMul || 1;
     let kx = 0, ky = 0;
     if (keys["ArrowLeft"] || keys["KeyA"]) kx -= 1;
     if (keys["ArrowRight"] || keys["KeyD"]) kx += 1;
@@ -959,7 +1232,7 @@
       velY = 0;
       plane.position.x += velX * dt;
       plane.position.y = 3.0;
-      plane.position.z -= speed * dt;
+      plane.position.z -= speed * spdMul * dt;
       plane.position.x = THREE.MathUtils.clamp(plane.position.x, -BOUND_X, BOUND_X);
       plane.rotation.z += ((-velX * 0.04) - plane.rotation.z) * Math.min(1, dt * 5);
       plane.rotation.x += ((inputY * 0.3) - plane.rotation.x) * Math.min(1, dt * 4);
@@ -972,13 +1245,22 @@
       if (boosting) speed = Math.min(speed + 36 * dt, MAX_SPEED);
       else { speed = Math.max(BASE_SPEED, speed - 20 * dt); speed += dt * 0.6; speed = Math.min(speed, MAX_SPEED); }
 
+      // map flight features: crosswind gusts (desert) / turbulence (arctic)
+      if (activeMap.wind) {
+        velX += (Math.sin(clock.elapsedTime * 0.8) * 0.6 + Math.sin(clock.elapsedTime * 2.1) * 0.4) * activeMap.wind * dt;
+      }
+      if (activeMap.turbulence) {
+        velX += (Math.random() - 0.5) * activeMap.turbulence * dt;
+        velY += (Math.random() - 0.5) * activeMap.turbulence * dt;
+      }
+
       // coordinated banked turns with inertia (airliner-like handling)
       const lerp = 1 - Math.exp(-2.2 * dt);
       velX += (inputX * 24 - velX) * lerp;
-      velY += (inputY * 20 - velY) * lerp;
+      velY += (inputY * 20 - velY) * lerp * (activeMap.floaty || 1);
       plane.position.x += velX * dt;
       plane.position.y += velY * dt;
-      plane.position.z -= speed * dt;
+      plane.position.z -= speed * spdMul * dt;
       plane.position.x = THREE.MathUtils.clamp(plane.position.x, -BOUND_X, BOUND_X);
       plane.position.y = THREE.MathUtils.clamp(plane.position.y, 0.8, 60);
 
@@ -997,10 +1279,10 @@
 
     fans.forEach((f) => { f.rotation.z += dt * (speed * 3 + 8); });
 
-    distance += speed * dt;
+    distance += speed * spdMul * dt;
     destFill.style.width = Math.min(100, (distance / DESTINATION_DISTANCE) * 100) + "%";
     if (distance >= DESTINATION_DISTANCE) { completeFlight(); return; }
-    groundScroll += speed * dt * 0.001;
+    groundScroll += speed * spdMul * dt * 0.001;
     groundTex.offset.y = groundScroll % 1;
 
     while (nextSpawnZ > plane.position.z - 520) { spawnSegment(nextSpawnZ); nextSpawnZ -= SEGMENT_GAP; }
@@ -1093,7 +1375,7 @@
     camera.lookAt(new THREE.Vector3(plane.position.x, plane.position.y + 1, plane.position.z - 10));
 
     altEl.textContent = Math.round(plane.position.y) + " m";
-    speedEl.textContent = Math.round(speed * 16) + " km/h";
+    speedEl.textContent = Math.round(speed * spdMul * 16) + " km/h";
     distEl.textContent = Math.round(distance) + " m";
 
     updateParticles(dt);
@@ -1105,6 +1387,19 @@
   el("cert-fly-btn").addEventListener("click", () => { initAudio(); startGame(); });
   el("cert-print-btn").addEventListener("click", () => { window.print(); });
 
+  // map selection buttons (menu)
+  const mapPickEl = el("map-pick");
+  MAPS.forEach((m, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "map-btn";
+    b.textContent = m.name;
+    b.title = m.tag;
+    b.addEventListener("click", () => { store.set("skyPilotMap", String(i)); applyMap(i); resetWorld(); });
+    mapPickEl.appendChild(b);
+    mapButtons.push(b);
+  });
+
   // leaderboard buttons
   el("menu-ldb-btn").addEventListener("click", () => { initAudio(); openLeaderboard(); });
   el("ldb-close-btn").addEventListener("click", () => { closeLeaderboard(); });
@@ -1113,15 +1408,13 @@
     initAudio();
     if (scoreSaved) { openLeaderboard(); return; }
     scoreSaved = true;
-    addToLeaderboard(overNameEl.value);
-    openLeaderboard();
+    saveToLeaderboard(overNameEl.value).then(() => openLeaderboard());
   });
   el("cert-save-btn").addEventListener("click", () => {
     initAudio();
     if (scoreSaved) { openLeaderboard(); return; }
     scoreSaved = true;
-    addToLeaderboard(pilotNameEl.value);
-    openLeaderboard();
+    saveToLeaderboard(pilotNameEl.value).then(() => openLeaderboard());
   });
 
   // pilot name (shared between certificate + game over)
@@ -1137,8 +1430,10 @@
   });
 
   try {
+    applyMap(selectedMapIndex);
     resetWorld();
     animate();
+    refreshLeaderboard();
   } catch (err) {
     showError(err);
   }
